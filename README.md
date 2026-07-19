@@ -91,3 +91,53 @@
 ## 📌 향후 확장
 - 자격증 취득, 진로 추천, 취업 연계 서비스로 확장 가능
 - 타 대학 학사 시스템 적용 가능
+
+---
+
+## Local Recovery Runbook
+
+검증일: 2026-07-19
+
+### Spring Boot
+
+```powershell
+cd C:\Users\hyl02\Documents\새생명프로젝트\2025-2-DES4015-Hangover-3
+.\gradlew.bat clean build
+.\gradlew.bat bootRun
+```
+
+Swagger 확인:
+
+```powershell
+Invoke-WebRequest http://127.0.0.1:8080/swagger-ui/index.html -UseBasicParsing
+```
+
+로컬 실행은 H2 DB와 dev mock mail 설정을 사용한다. 실제 운영 비밀값은 저장소에 입력하지 않는다.
+
+### FastAPI
+
+```powershell
+cd C:\Users\hyl02\Documents\새생명프로젝트\2025-2-DES4015-Hangover-3
+python -m py_compile fastapi\main.py
+python -c "import asyncio, fastapi.main as m; r=asyncio.run(m.compare(m.GraduationRequest(earned_credits=130, required_credits=120, major_required_done=True, general_required_done=True, gpa=3.2))); print(r)"
+```
+
+HTTP 서버 실행용 의존성은 `fastapi\requirements.txt`에 정리되어 있다.
+
+### Frontend
+
+```powershell
+cd C:\Users\hyl02\Documents\새생명프로젝트\2025-2-DES4015-Hangover-3\zisanhak_front
+npm run build
+npm run lint
+npm run dev
+```
+
+### Regression Verification
+
+```powershell
+cd C:\Users\hyl02\Documents\새생명프로젝트
+.\scripts\verify.ps1
+```
+
+Runtime HTTP checks are documented in `scripts\START_RUNTIME_CHECKS.md`.
