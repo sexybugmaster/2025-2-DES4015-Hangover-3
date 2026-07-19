@@ -61,6 +61,7 @@ dependencies {
 	// DB Drivers
 	runtimeOnly 'com.mysql:mysql-connector-j'          // 최신 표기법
 	runtimeOnly 'com.microsoft.sqlserver:mssql-jdbc'   // 필요 시 유지
+	runtimeOnly 'com.h2database:h2'
 
 	// Lombok
 	compileOnly 'org.projectlombok:lombok'
@@ -76,17 +77,11 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webflux'
 }
 
-/*tasks.named('test') {
+tasks.named('test') {
 	useJUnitPlatform()
-}*/
-test {
-	enabled = false
 }
 
 jar {
 	enabled = false
 }
 
-tasks.withType(Test) {
-	enabled = false
-}
