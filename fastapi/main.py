@@ -2,19 +2,55 @@
 # 졸업요건 비교 API (FastAPI + LangGraph) — 개론 제외 규칙 + 경고 메시지 강화 버전
 
 import json
+import logging
 from datetime import datetime
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from typing import List, Dict, Any, Optional
 from typing_extensions import TypedDict
-from langgraph.graph import StateGraph, START, END
+
+logger = logging.getLogger("graduation-fastapi")
+
+try:
+    from langgraph.graph import StateGraph, START, END
+except ImportError:
+    START = "__start__"
+    END = "__end__"
+
+    class StateGraph:
+        def __init__(self, *_args, **_kwargs):
+            self._nodes = []
+
+        def add_node(self, _name, fn):
+            self._nodes.append(fn)
+
+        def add_edge(self, *_args, **_kwargs):
+            return None
+
+        def compile(self):
+            nodes = list(self._nodes)
+
+            class _CompiledGraph:
+                def invoke(self, state):
+                    for fn in nodes:
+                        state = fn(state)
+                    return state
+
+            return _CompiledGraph()
 
 # ----------------------------
 # OpenAI 클라이언트 (과목 추천용)
 # ----------------------------
-from openai import OpenAI
+try:
+    from openai import OpenAI
+except ImportError:
+    OpenAI = None
 
-client = OpenAI()
+try:
+    client = OpenAI() if OpenAI else None
+except Exception as exc:
+    logger.warning("OpenAI client is unavailable; recommendation endpoint will return 503: %s", exc)
+    client = None
 
 DEFAULT_CATALOG_YEAR = 2023
 
@@ -843,7 +879,11 @@ app = FastAPI(
 
 @app.get("/")
 def health():
-    return {"status": "ok", "time": datetime.now().isoformat()}
+    return {
+        "status": "ok",
+        "service": "graduation-fastapi",
+        "time": datetime.now().isoformat(),
+    }
 
 @app.post("/compare")
 def compare(req: CompareRequest):
@@ -852,6 +892,7 @@ def compare(req: CompareRequest):
         out = graph.invoke({"payload": payload})
         return out["result"]
     except Exception as e:
+        logger.exception("Graduation compare failed")
         raise HTTPException(status_code=400, detail=str(e))
 
 
@@ -859,6 +900,10 @@ def compare(req: CompareRequest):
 # OpenAI 기반 과목 추천 API
 # ----------------------------
 def recommend_any(req: RecommendRequest):
+    if client is None:
+        logger.warning("Recommendation requested without OpenAI configuration")
+        raise HTTPException(status_code=503, detail="openai package is not installed or OPENAI_API_KEY is not configured")
+
     # career_goal이 안 들어오면 "미지정"으로 처리
     career_goal = req.career_goal or "미지정"
 
@@ -911,6 +956,7 @@ def recommend_any(req: RecommendRequest):
         data = json.loads(raw)
 
     except Exception as e:
+        logger.exception("OpenAI recommendation request failed")
         raise HTTPException(status_code=500, detail=f"OpenAI API error: {e}")
 
     if "recommendations" not in data:
